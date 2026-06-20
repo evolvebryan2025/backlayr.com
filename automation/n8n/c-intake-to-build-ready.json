@@ -1,0 +1,231 @@
+{
+  "id": "backlayr-intake-to-build-ready",
+  "name": "Backlayr — Intake Received → Build Ready",
+  "active": false,
+  "nodes": [
+    {
+      "id": "sticky-note-1",
+      "name": "INTEGRATION NOTES",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [0, -220],
+      "parameters": {
+        "content": "## Intake Received → Build Ready\n\n**Required env vars / credentials:**\n\n// INTEGRATION: GHL_API_KEY — GoHighLevel private API key\n// INTEGRATION: SLACK_WEBHOOK_URL — from Slack App → Incoming Webhooks\n// INTEGRATION: EMAIL_PROVIDER_API_KEY — SendGrid API key\n\n**Trigger:** Intake form submission.\nThis webhook receives POST from:\n1. GHL native form (configure GHL form action webhook)\n2. The /partners page on backlayr.com (form action points here)\n\nBoth sources must be mapped to the same field names or use the IF nodes below to handle both schemas."
+      }
+    },
+    {
+      "id": "webhook-intake",
+      "name": "Intake Form Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [200, 0],
+      "webhookId": "backlayr-intake-form",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "intake-form",
+        "responseMode": "onReceived",
+        "responseData": "firstEntryJson",
+        "options": {}
+      }
+    },
+    {
+      "id": "parse-intake-fields",
+      "name": "Parse Intake Fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [400, 0],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "partnerName",
+              "name": "partnerName",
+              "value": "={{ $json.body.partner_name || $json.body.contact.firstName + ' ' + $json.body.contact.lastName }}",
+              "type": "string"
+            },
+            {
+              "id": "companyName",
+              "name": "companyName",
+              "value": "={{ $json.body.company_name || $json.body.contact.companyName }}",
+              "type": "string"
+            },
+            {
+              "id": "endClient",
+              "name": "endClient",
+              "value": "={{ $json.body.end_client }}",
+              "type": "string"
+            },
+            {
+              "id": "serviceType",
+              "name": "serviceType",
+              "value": "={{ $json.body.service_type }}",
+              "type": "string"
+            },
+            {
+              "id": "projectScope",
+              "name": "projectScope",
+              "value": "={{ $json.body.scope || $json.body.project_scope }}",
+              "type": "string"
+            },
+            {
+              "id": "budget",
+              "name": "budget",
+              "value": "={{ $json.body.budget }}",
+              "type": "string"
+            },
+            {
+              "id": "timeline",
+              "name": "timeline",
+              "value": "={{ $json.body.timeline }}",
+              "type": "string"
+            },
+            {
+              "id": "partnerEmail",
+              "name": "partnerEmail",
+              "value": "={{ $json.body.email || $json.body.contact.email }}",
+              "type": "string"
+            },
+            {
+              "id": "opportunityId",
+              "name": "opportunityId",
+              "value": "={{ $json.body.opportunity_id || $json.body.ghl_opportunity_id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ghl-update-stage-build-ready",
+      "name": "GHL: Set Stage Build Ready",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [600, 0],
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://services.leadconnectorhq.com/opportunities/{{ $json.opportunityId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "body": "={\n  \"pipelineStageId\": \"REPLACE_WITH_BUILD_READY_STAGE_ID\",\n  \"customFields\": [\n    {\"id\": \"REPLACE_WITH_END_CLIENT_FIELD_ID\", \"value\": \"{{ $json.endClient }}\"},\n    {\"id\": \"REPLACE_WITH_SERVICE_TYPE_FIELD_ID\", \"value\": \"{{ $json.serviceType }}\"},\n    {\"id\": \"REPLACE_WITH_SCOPE_FIELD_ID\", \"value\": \"{{ $json.projectScope }}\"},\n    {\"id\": \"REPLACE_WITH_TIMELINE_FIELD_ID\", \"value\": \"{{ $json.timeline }}\"}\n  ]\n}",
+        "options": {},
+        "headers": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.GHL_API_KEY }}"
+            },
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "INTEGRATION_REQUIRED",
+          "name": "GHL API Key"
+        }
+      }
+    },
+    {
+      "id": "slack-intake-notify",
+      "name": "Slack: Intake Received",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [800, 0],
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "channel": "#builds",
+        "text": "=:clipboard: *Intake received — build is ready to queue*\n\n*Partner:* {{ $json.partnerName }} ({{ $json.companyName }})\n*End Client:* {{ $json.endClient }}\n*Service:* {{ $json.serviceType }}\n*Budget:* {{ $json.budget }}\n*Timeline:* {{ $json.timeline }}\n*Scope:* {{ $json.projectScope }}\n\nGHL stage updated → *Build Ready*",
+        "otherOptions": {}
+      },
+      "credentials": {
+        "slackApi": {
+          "id": "INTEGRATION_REQUIRED",
+          "name": "Slack Webhook"
+        }
+      }
+    },
+    {
+      "id": "email-partner-confirm",
+      "name": "Email: Partner Build Ready Confirmation",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1000, 0],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.sendgrid.com/v3/mail/send",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "body": "={\n  \"personalizations\": [{\n    \"to\": [{\"email\": \"{{ $node['Parse Intake Fields'].json.partnerEmail }}\", \"name\": \"{{ $node['Parse Intake Fields'].json.partnerName }}\"}]\n  }],\n  \"from\": {\"email\": \"ops@backlayr.com\", \"name\": \"Backlayr Ops\"},\n  \"subject\": \"We have everything we need — build starts soon\",\n  \"content\": [{\n    \"type\": \"text/html\",\n    \"value\": \"<p>Hi {{ $node['Parse Intake Fields'].json.partnerName }},</p><p>Your intake has been received and reviewed. Your project is now in the build queue.</p><p><strong>Project:</strong> {{ $node['Parse Intake Fields'].json.endClient }} — {{ $node['Parse Intake Fields'].json.serviceType }}<br><strong>Timeline:</strong> {{ $node['Parse Intake Fields'].json.timeline }}</p><p>We'll notify you when the build starts. Questions? Reply to this email.</p><p>— Backlayr Ops</p>\"\n  }]\n}",
+        "options": {},
+        "headers": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.EMAIL_PROVIDER_API_KEY }}"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "INTEGRATION_REQUIRED",
+          "name": "SendGrid API Key"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Intake Form Webhook": {
+      "main": [
+        [
+          { "node": "Parse Intake Fields", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Parse Intake Fields": {
+      "main": [
+        [
+          { "node": "GHL: Set Stage Build Ready", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "GHL: Set Stage Build Ready": {
+      "main": [
+        [
+          { "node": "Slack: Intake Received", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Slack: Intake Received": {
+      "main": [
+        [
+          { "node": "Email: Partner Build Ready Confirmation", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": ""
+  },
+  "staticData": null,
+  "tags": ["backlayr", "intake", "onboarding"],
+  "pinData": {},
+  "versionId": "1",
+  "meta": {
+    "instanceId": "backlayr-n8n-instance"
+  }
+}

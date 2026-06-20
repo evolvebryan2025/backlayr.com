@@ -1,0 +1,23 @@
+BACKLAYR — SAMPLE OPERATIONS DOCUMENT
+======================================
+
+This is a placeholder file demonstrating the download system.
+
+In production, replace this file with the actual PDF or DOCX document.
+
+Documents: Service Delivery SOP / GHL Onboarding Checklist / QA Checklist /
+           Project Brief Template / Partner Pitch Deck / Discovery Call Script /
+           90-Day Growth Playbook / Service Packaging Guide
+Version: 1.0
+Last updated: 2026-06-20
+
+---
+
+PLACEHOLDER CONTENT
+
+This file is included so the "Download" and "Download All" buttons
+function end-to-end during development and demo.
+
+Replace with real documents before going live.
+
+Contact: ops@backlayr.com

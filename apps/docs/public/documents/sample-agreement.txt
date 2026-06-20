@@ -1,0 +1,21 @@
+BACKLAYR — SAMPLE AGREEMENT DOCUMENT
+=====================================
+
+This is a placeholder file demonstrating the download system.
+
+In production, replace this file with the actual signed PDF or DOCX document.
+
+Document: Partner Agreement Template / White-Label NDA / SOW Template
+Version: 1.0
+Last updated: 2026-06-20
+
+---
+
+PLACEHOLDER CONTENT
+
+This file is included so the "Download" and "Download All" buttons
+function end-to-end during development and demo.
+
+Replace with real documents before going live.
+
+Contact: legal@backlayr.com

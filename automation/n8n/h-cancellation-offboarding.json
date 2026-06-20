@@ -1,0 +1,316 @@
+{
+  "id": "backlayr-cancellation-offboarding",
+  "name": "Backlayr — Cancellation → Offboarding",
+  "active": false,
+  "nodes": [
+    {
+      "id": "sticky-note-1",
+      "name": "INTEGRATION NOTES",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [0, -240],
+      "parameters": {
+        "content": "## Cancellation → Offboarding\n\n**Required env vars / credentials:**\n\n// INTEGRATION: GHL_API_KEY — GoHighLevel private API key\n// INTEGRATION: SLACK_WEBHOOK_URL — from Slack App → Incoming Webhooks\n// INTEGRATION: EMAIL_PROVIDER_API_KEY — SendGrid API key\n\n**Trigger options:**\n1. Webhook from GHL 'Deal Lost/Cancelled' event (configure GHL webhook automation)\n2. Manual trigger from n8n with opportunityId passed in body\n\n**Access removal:** The offboarding email instructs the partner on access removal.\nFor automated access revocation (GHL sub-account, Trello, Google Drive), add HTTP nodes after the email step.\n\n**Final invoice:** This workflow sends an offboarding notice. Issue the final invoice manually in GHL if applicable, or add a GHL invoice creation node before the email step.\n\n**30-day Former Partner tag:** Uses a Wait node. Ensure n8n is persistent or replace with a GHL automation / scheduled workflow check."
+      }
+    },
+    {
+      "id": "webhook-cancellation",
+      "name": "Cancellation Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [200, 0],
+      "webhookId": "backlayr-cancellation",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "deal-cancelled",
+        "responseMode": "onReceived",
+        "responseData": "firstEntryJson",
+        "options": {}
+      }
+    },
+    {
+      "id": "parse-cancellation-data",
+      "name": "Parse Cancellation Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [400, 0],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "opportunityId",
+              "name": "opportunityId",
+              "value": "={{ $json.body.opportunity_id || $json.body.id }}",
+              "type": "string"
+            },
+            {
+              "id": "contactId",
+              "name": "contactId",
+              "value": "={{ $json.body.contact_id || $json.body.contactId }}",
+              "type": "string"
+            },
+            {
+              "id": "partnerName",
+              "name": "partnerName",
+              "value": "={{ $json.body.partner_name || $json.body.contact?.name }}",
+              "type": "string"
+            },
+            {
+              "id": "partnerEmail",
+              "name": "partnerEmail",
+              "value": "={{ $json.body.email || $json.body.contact?.email }}",
+              "type": "string"
+            },
+            {
+              "id": "mrrImpact",
+              "name": "mrrImpact",
+              "value": "={{ $json.body.monetary_value || $json.body.monetaryValue || 0 }}",
+              "type": "number"
+            },
+            {
+              "id": "cancellationReason",
+              "name": "cancellationReason",
+              "value": "={{ $json.body.cancellation_reason || 'Not specified' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ghl-update-offboarded",
+      "name": "GHL: Set Stage Offboarded",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [600, 0],
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://services.leadconnectorhq.com/opportunities/{{ $json.opportunityId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "body": "{\"pipelineStageId\": \"REPLACE_WITH_OFFBOARDED_STAGE_ID\", \"status\": \"lost\"}",
+        "options": {},
+        "headers": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.GHL_API_KEY }}"
+            },
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "INTEGRATION_REQUIRED",
+          "name": "GHL API Key"
+        }
+      }
+    },
+    {
+      "id": "ghl-remove-recurring-tag",
+      "name": "GHL: Remove Recurring Tag",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [800, 0],
+      "parameters": {
+        "method": "DELETE",
+        "url": "=https://services.leadconnectorhq.com/contacts/{{ $node['Parse Cancellation Data'].json.contactId }}/tags",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "body": "{\"tags\": [\"recurring\"]}",
+        "options": {},
+        "headers": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.GHL_API_KEY }}"
+            },
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "INTEGRATION_REQUIRED",
+          "name": "GHL API Key"
+        }
+      }
+    },
+    {
+      "id": "email-offboarding",
+      "name": "Email: Offboarding Notice",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1000, 0],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.sendgrid.com/v3/mail/send",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "body": "={\n  \"personalizations\": [{\n    \"to\": [{\"email\": \"{{ $node['Parse Cancellation Data'].json.partnerEmail }}\", \"name\": \"{{ $node['Parse Cancellation Data'].json.partnerName }}\"}]\n  }],\n  \"from\": {\"email\": \"ops@backlayr.com\", \"name\": \"Backlayr Ops\"},\n  \"subject\": \"Backlayr partnership concluded — offboarding steps\",\n  \"content\": [{\n    \"type\": \"text/html\",\n    \"value\": \"<p>Hi {{ $node['Parse Cancellation Data'].json.partnerName }},</p><p>We've processed your cancellation. Here's what happens next:</p><ul><li>Your access to shared Backlayr resources will be removed within 5 business days.</li><li>A final invoice (if applicable) will be sent within 48 hours.</li><li>Any in-progress deliverables will be handed off in their current state.</li></ul><p>If you have questions about your offboarding, reply to this email within 7 days.</p><p>Thank you for building with Backlayr.</p><p>— Backlayr Ops</p>\"\n  }]\n}",
+        "options": {},
+        "headers": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.EMAIL_PROVIDER_API_KEY }}"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "INTEGRATION_REQUIRED",
+          "name": "SendGrid API Key"
+        }
+      }
+    },
+    {
+      "id": "slack-cancellation-alert",
+      "name": "Slack: Deal Cancelled Alert",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [1200, 0],
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "channel": "#ops",
+        "text": "=:x: *Deal cancelled*\n*Partner:* {{ $node['Parse Cancellation Data'].json.partnerName }}\n*MRR impact:* -${{ $node['Parse Cancellation Data'].json.mrrImpact }}\n*Reason:* {{ $node['Parse Cancellation Data'].json.cancellationReason }}\n*GHL Opportunity:* {{ $node['Parse Cancellation Data'].json.opportunityId }}\n\nOffboarding email sent. Recurring tag removed.",
+        "otherOptions": {}
+      },
+      "credentials": {
+        "slackApi": {
+          "id": "INTEGRATION_REQUIRED",
+          "name": "Slack Webhook"
+        }
+      }
+    },
+    {
+      "id": "wait-30-days",
+      "name": "Wait: 30 Days",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [1400, 0],
+      "parameters": {
+        "amount": 30,
+        "unit": "days"
+      },
+      "webhookId": "backlayr-offboard-wait"
+    },
+    {
+      "id": "ghl-tag-former-partner",
+      "name": "GHL: Tag as Former Partner",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1600, 0],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://services.leadconnectorhq.com/contacts/{{ $node['Parse Cancellation Data'].json.contactId }}/tags",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "body": "{\"tags\": [\"former-partner\"]}",
+        "options": {},
+        "headers": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.GHL_API_KEY }}"
+            },
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "INTEGRATION_REQUIRED",
+          "name": "GHL API Key"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Cancellation Webhook": {
+      "main": [
+        [
+          { "node": "Parse Cancellation Data", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Parse Cancellation Data": {
+      "main": [
+        [
+          { "node": "GHL: Set Stage Offboarded", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "GHL: Set Stage Offboarded": {
+      "main": [
+        [
+          { "node": "GHL: Remove Recurring Tag", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "GHL: Remove Recurring Tag": {
+      "main": [
+        [
+          { "node": "Email: Offboarding Notice", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Email: Offboarding Notice": {
+      "main": [
+        [
+          { "node": "Slack: Deal Cancelled Alert", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Slack: Deal Cancelled Alert": {
+      "main": [
+        [
+          { "node": "Wait: 30 Days", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Wait: 30 Days": {
+      "main": [
+        [
+          { "node": "GHL: Tag as Former Partner", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": ""
+  },
+  "staticData": null,
+  "tags": ["backlayr", "offboarding", "cancellation"],
+  "pinData": {},
+  "versionId": "1",
+  "meta": {
+    "instanceId": "backlayr-n8n-instance"
+  }
+}

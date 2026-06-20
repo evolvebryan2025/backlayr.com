@@ -1,0 +1,333 @@
+{
+  "id": "backlayr-onboarding-trigger",
+  "name": "Backlayr — Invoice Paid → Onboarding",
+  "active": false,
+  "nodes": [
+    {
+      "id": "sticky-note-1",
+      "name": "INTEGRATION NOTES",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [0, -220],
+      "parameters": {
+        "content": "## Invoice Paid → Onboarding\n\n**Required env vars / credentials:**\n\n// INTEGRATION: GHL_API_KEY — GoHighLevel private API key\n// INTEGRATION: EMAIL_PROVIDER_API_KEY — SendGrid API key (Settings → API Keys)\n// INTEGRATION: SLACK_WEBHOOK_URL — from Slack App → Incoming Webhooks\n\n**Trigger:** GHL 'Invoice Paid' webhook.\nConfigure in GHL: Settings → Integrations → Webhooks → Invoice Paid → point to this workflow URL.\n\n**Google Drive folder creation is noted as a manual step** — see sticky note on that node.\nIf you want full automation, add a Google Drive OAuth2 credential and replace the Set node with a Google Drive node."
+      }
+    },
+    {
+      "id": "webhook-invoice-paid",
+      "name": "GHL Invoice Paid Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [200, 0],
+      "webhookId": "backlayr-invoice-paid",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ghl-invoice-paid",
+        "responseMode": "onReceived",
+        "responseData": "firstEntryJson",
+        "options": {}
+      }
+    },
+    {
+      "id": "parse-invoice-data",
+      "name": "Parse Invoice Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [400, 0],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "contactId",
+              "name": "contactId",
+              "value": "={{ $json.body.contact_id || $json.body.contactId }}",
+              "type": "string"
+            },
+            {
+              "id": "partnerName",
+              "name": "partnerName",
+              "value": "={{ $json.body.contact_name || $json.body.name }}",
+              "type": "string"
+            },
+            {
+              "id": "partnerEmail",
+              "name": "partnerEmail",
+              "value": "={{ $json.body.email || $json.body.contact_email }}",
+              "type": "string"
+            },
+            {
+              "id": "invoiceId",
+              "name": "invoiceId",
+              "value": "={{ $json.body.invoice_id || $json.body.id }}",
+              "type": "string"
+            },
+            {
+              "id": "amount",
+              "name": "amount",
+              "value": "={{ $json.body.amount }}",
+              "type": "string"
+            },
+            {
+              "id": "locationId",
+              "name": "locationId",
+              "value": "={{ $json.body.location_id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ghl-create-opportunity",
+      "name": "GHL: Create Opportunity",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [600, 0],
+      "parameters": {
+        "method": "POST",
+        "url": "https://services.leadconnectorhq.com/opportunities/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "body": "={\n  \"pipelineId\": \"REPLACE_WITH_PIPELINE_ID\",\n  \"pipelineStageId\": \"REPLACE_WITH_ONBOARDING_STAGE_ID\",\n  \"contactId\": \"{{ $json.contactId }}\",\n  \"name\": \"{{ $json.partnerName }} — New Job\",\n  \"status\": \"open\",\n  \"monetaryValue\": {{ $json.amount }},\n  \"source\": \"Invoice Paid\"\n}",
+        "options": {},
+        "headers": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.GHL_API_KEY }}"
+            },
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "INTEGRATION_REQUIRED",
+          "name": "GHL API Key"
+        }
+      }
+    },
+    {
+      "id": "sticky-gdrive",
+      "name": "Google Drive Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [800, -160],
+      "parameters": {
+        "content": "## Google Drive Folder\n\n// INTEGRATION: GOOGLE_DRIVE_OAUTH2 — Add Google Drive OAuth2 credential.\n\nReplace this Set node with:\n- Node type: Google Drive\n- Operation: Create Folder\n- Folder name: `{{ partnerName }} — {{ today }}`\n- Parent: your master Backlayr Clients folder ID\n\nUntil credential is wired, this node logs the folder name for manual creation."
+      }
+    },
+    {
+      "id": "log-gdrive-folder",
+      "name": "Note: Create Drive Folder",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [800, 0],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "driveNote",
+              "name": "driveNote",
+              "value": "=MANUAL STEP: Create Google Drive folder '{{ $json.partnerName }} — Client Files' in Backlayr Clients folder",
+              "type": "string"
+            },
+            {
+              "id": "opportunityId",
+              "name": "opportunityId",
+              "value": "={{ $node['GHL: Create Opportunity'].json.opportunity.id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "check-nda-status",
+      "name": "Check NDA Status",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1000, 0],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $node['Parse Invoice Data'].json.nda_signed }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "send-intake-form-email",
+      "name": "Email: Send Intake Form Link",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1200, -80],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.sendgrid.com/v3/mail/send",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "body": "={\n  \"personalizations\": [{\n    \"to\": [{\"email\": \"{{ $node['Parse Invoice Data'].json.partnerEmail }}\", \"name\": \"{{ $node['Parse Invoice Data'].json.partnerName }}\"}]\n  }],\n  \"from\": {\"email\": \"ops@backlayr.com\", \"name\": \"Backlayr Ops\"},\n  \"subject\": \"Welcome to Backlayr — Complete Your Intake Form\",\n  \"content\": [{\n    \"type\": \"text/html\",\n    \"value\": \"<p>Hi {{ $node['Parse Invoice Data'].json.partnerName }},</p><p>Your deposit has been received. Please complete your partner intake form to get your project started:</p><p><a href='https://backlayr.com/partners'>Complete Intake Form →</a></p><p>— Backlayr Ops</p>\"\n  }]\n}",
+        "options": {},
+        "headers": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.EMAIL_PROVIDER_API_KEY }}"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "INTEGRATION_REQUIRED",
+          "name": "SendGrid API Key"
+        }
+      }
+    },
+    {
+      "id": "send-nda-link",
+      "name": "Email: Send NDA Link",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1200, 80],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.sendgrid.com/v3/mail/send",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "body": "={\n  \"personalizations\": [{\n    \"to\": [{\"email\": \"{{ $node['Parse Invoice Data'].json.partnerEmail }}\", \"name\": \"{{ $node['Parse Invoice Data'].json.partnerName }}\"}]\n  }],\n  \"from\": {\"email\": \"ops@backlayr.com\", \"name\": \"Backlayr Ops\"},\n  \"subject\": \"Action Required: Sign Your Backlayr NDA\",\n  \"content\": [{\n    \"type\": \"text/html\",\n    \"value\": \"<p>Hi {{ $node['Parse Invoice Data'].json.partnerName }},</p><p>Before we begin, please sign our mutual NDA. This protects both parties and is required before project kickoff:</p><p><a href='REPLACE_WITH_NDA_SIGNING_LINK'>Sign NDA →</a></p><p>Once signed, we'll send your intake form link.</p><p>— Backlayr Ops</p>\"\n  }]\n}",
+        "options": {},
+        "headers": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.EMAIL_PROVIDER_API_KEY }}"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "INTEGRATION_REQUIRED",
+          "name": "SendGrid API Key"
+        }
+      }
+    },
+    {
+      "id": "slack-new-job",
+      "name": "Slack: New Job Started",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [1400, 0],
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "channel": "#ops",
+        "text": "=:rocket: *New job started!*\n*Partner:* {{ $node['Parse Invoice Data'].json.partnerName }}\n*Invoice:* `{{ $node['Parse Invoice Data'].json.invoiceId }}`\n*Amount:* ${{ $node['Parse Invoice Data'].json.amount }}\n*GHL Opportunity:* {{ $node['Note: Create Drive Folder'].json.opportunityId }}\n\nIntake form sent. Drive folder: CREATE MANUALLY.",
+        "otherOptions": {}
+      },
+      "credentials": {
+        "slackApi": {
+          "id": "INTEGRATION_REQUIRED",
+          "name": "Slack Webhook"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "GHL Invoice Paid Webhook": {
+      "main": [
+        [
+          { "node": "Parse Invoice Data", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Parse Invoice Data": {
+      "main": [
+        [
+          { "node": "GHL: Create Opportunity", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "GHL: Create Opportunity": {
+      "main": [
+        [
+          { "node": "Note: Create Drive Folder", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Note: Create Drive Folder": {
+      "main": [
+        [
+          { "node": "Check NDA Status", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Check NDA Status": {
+      "main": [
+        [
+          { "node": "Email: Send Intake Form Link", "type": "main", "index": 0 }
+        ],
+        [
+          { "node": "Email: Send NDA Link", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Email: Send Intake Form Link": {
+      "main": [
+        [
+          { "node": "Slack: New Job Started", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Email: Send NDA Link": {
+      "main": [
+        [
+          { "node": "Slack: New Job Started", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": ""
+  },
+  "staticData": null,
+  "tags": ["backlayr", "onboarding", "billing"],
+  "pinData": {},
+  "versionId": "1",
+  "meta": {
+    "instanceId": "backlayr-n8n-instance"
+  }
+}

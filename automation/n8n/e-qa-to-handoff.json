@@ -1,0 +1,259 @@
+{
+  "id": "backlayr-qa-to-handoff",
+  "name": "Backlayr — QA Passed → Client Handoff",
+  "active": false,
+  "nodes": [
+    {
+      "id": "sticky-note-1",
+      "name": "INTEGRATION NOTES",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [0, -240],
+      "parameters": {
+        "content": "## QA Passed → Client Handoff\n\n**Required env vars / credentials:**\n\n// INTEGRATION: GHL_API_KEY — GoHighLevel private API key\n// INTEGRATION: SLACK_WEBHOOK_URL — from Slack App → Incoming Webhooks\n// INTEGRATION: EMAIL_PROVIDER_API_KEY — SendGrid API key\n\n**Trigger options:**\n1. POST from the /sops QA checklist tool on backlayr.com (automated)\n2. Manual trigger from within n8n (test runs)\n3. Webhook from Trello/ClickUp when card moves to 'Done'\n\nThe Wait node schedules a 7-day follow-up. Ensure n8n instance is persistent (not serverless) or replace the Wait node with a GHL task/reminder instead."
+      }
+    },
+    {
+      "id": "webhook-qa-done",
+      "name": "QA Complete Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [200, 0],
+      "webhookId": "backlayr-qa-complete",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "qa-complete",
+        "responseMode": "onReceived",
+        "responseData": "firstEntryJson",
+        "options": {}
+      }
+    },
+    {
+      "id": "parse-qa-data",
+      "name": "Parse QA Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [400, 0],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "opportunityId",
+              "name": "opportunityId",
+              "value": "={{ $json.body.opportunity_id }}",
+              "type": "string"
+            },
+            {
+              "id": "partnerName",
+              "name": "partnerName",
+              "value": "={{ $json.body.partner_name }}",
+              "type": "string"
+            },
+            {
+              "id": "partnerEmail",
+              "name": "partnerEmail",
+              "value": "={{ $json.body.partner_email }}",
+              "type": "string"
+            },
+            {
+              "id": "projectName",
+              "name": "projectName",
+              "value": "={{ $json.body.project_name }}",
+              "type": "string"
+            },
+            {
+              "id": "deliverablesSummary",
+              "name": "deliverablesSummary",
+              "value": "={{ $json.body.deliverables_summary || 'See attached project files.' }}",
+              "type": "string"
+            },
+            {
+              "id": "deliveryLinks",
+              "name": "deliveryLinks",
+              "value": "={{ $json.body.delivery_links || '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ghl-update-handoff",
+      "name": "GHL: Set Stage Handoff",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [600, 0],
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://services.leadconnectorhq.com/opportunities/{{ $json.opportunityId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "body": "{\"pipelineStageId\": \"REPLACE_WITH_HANDOFF_STAGE_ID\"}",
+        "options": {},
+        "headers": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.GHL_API_KEY }}"
+            },
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "INTEGRATION_REQUIRED",
+          "name": "GHL API Key"
+        }
+      }
+    },
+    {
+      "id": "email-handoff",
+      "name": "Email: Handoff Delivery",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [800, 0],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.sendgrid.com/v3/mail/send",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "body": "={\n  \"personalizations\": [{\n    \"to\": [{\"email\": \"{{ $node['Parse QA Data'].json.partnerEmail }}\", \"name\": \"{{ $node['Parse QA Data'].json.partnerName }}\"}]\n  }],\n  \"from\": {\"email\": \"ops@backlayr.com\", \"name\": \"Backlayr Ops\"},\n  \"subject\": \"Your build is delivered — {{ $node['Parse QA Data'].json.projectName }}\",\n  \"content\": [{\n    \"type\": \"text/html\",\n    \"value\": \"<p>Hi {{ $node['Parse QA Data'].json.partnerName }},</p><p>Your project has passed QA and is ready for delivery to your client.</p><h3>Deliverables Summary</h3><p>{{ $node['Parse QA Data'].json.deliverablesSummary }}</p>{{ $node['Parse QA Data'].json.deliveryLinks ? '<h3>Access Links</h3><p>' + $node['Parse QA Data'].json.deliveryLinks + '</p>' : '' }}<p>Please review and confirm receipt. If anything needs adjustment, reply within 48 hours.</p><p>— Backlayr Ops</p>\"\n  }]\n}",
+        "options": {},
+        "headers": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.EMAIL_PROVIDER_API_KEY }}"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "INTEGRATION_REQUIRED",
+          "name": "SendGrid API Key"
+        }
+      }
+    },
+    {
+      "id": "slack-handoff-confirm",
+      "name": "Slack: Handoff Sent",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [1000, 0],
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "channel": "#ops",
+        "text": "=:white_check_mark: *Handoff delivered*\n*Project:* {{ $node['Parse QA Data'].json.projectName }}\n*Partner:* {{ $node['Parse QA Data'].json.partnerName }}\n*GHL Opportunity:* {{ $node['Parse QA Data'].json.opportunityId }}\n\nHandoff email sent. 7-day follow-up scheduled.",
+        "otherOptions": {}
+      },
+      "credentials": {
+        "slackApi": {
+          "id": "INTEGRATION_REQUIRED",
+          "name": "Slack Webhook"
+        }
+      }
+    },
+    {
+      "id": "wait-7-days",
+      "name": "Wait: 7 Days",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [1200, 0],
+      "parameters": {
+        "amount": 7,
+        "unit": "days"
+      },
+      "webhookId": "backlayr-followup-wait"
+    },
+    {
+      "id": "slack-followup-reminder",
+      "name": "Slack: 7-Day Follow-up Reminder",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [1400, 0],
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "channel": "#ops",
+        "text": "=:alarm_clock: *7-day follow-up due*\n*Project:* {{ $node['Parse QA Data'].json.projectName }}\n*Partner:* {{ $node['Parse QA Data'].json.partnerName }}\n\nCheck in with the partner to confirm client satisfaction and explore recurring or next-phase work.",
+        "otherOptions": {}
+      },
+      "credentials": {
+        "slackApi": {
+          "id": "INTEGRATION_REQUIRED",
+          "name": "Slack Webhook"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "QA Complete Webhook": {
+      "main": [
+        [
+          { "node": "Parse QA Data", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Parse QA Data": {
+      "main": [
+        [
+          { "node": "GHL: Set Stage Handoff", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "GHL: Set Stage Handoff": {
+      "main": [
+        [
+          { "node": "Email: Handoff Delivery", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Email: Handoff Delivery": {
+      "main": [
+        [
+          { "node": "Slack: Handoff Sent", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Slack: Handoff Sent": {
+      "main": [
+        [
+          { "node": "Wait: 7 Days", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Wait: 7 Days": {
+      "main": [
+        [
+          { "node": "Slack: 7-Day Follow-up Reminder", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": ""
+  },
+  "staticData": null,
+  "tags": ["backlayr", "handoff", "qa"],
+  "pinData": {},
+  "versionId": "1",
+  "meta": {
+    "instanceId": "backlayr-n8n-instance"
+  }
+}

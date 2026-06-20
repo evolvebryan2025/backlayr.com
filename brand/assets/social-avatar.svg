@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400" role="img" aria-label="Backlayr social avatar">
+  <title>Backlayr</title>
+  <rect width="400" height="400" fill="#0A0C0A"/>
+  <!-- Layer mark, centered in upper 60% -->
+  <!-- Layer 3 (bottom, widest) -->
+  <rect x="80" y="202" width="240" height="22" rx="5" fill="#C6FB3A"/>
+  <!-- Layer 2 (middle) -->
+  <rect x="100" y="163" width="200" height="22" rx="5" fill="#C6FB3A" opacity="0.82"/>
+  <!-- Layer 1 (top, narrowest) -->
+  <rect x="120" y="124" width="160" height="22" rx="5" fill="#C6FB3A" opacity="0.6"/>
+  <!-- Wordmark below mark -->
+  <text
+    x="200"
+    y="300"
+    text-anchor="middle"
+    font-family="Archivo, 'Arial Black', sans-serif"
+    font-weight="900"
+    font-size="40"
+    letter-spacing="-1"
+    fill="#EEF1E8"
+  >BACKLAYR</text>
+  <!-- Subtle muted-lime bottom rule -->
+  <rect x="80" y="330" width="240" height="1.5" fill="#9BBF2E" opacity="0.5"/>
+</svg>

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 100" width="420" height="100" role="img" aria-label="Backlayr wordmark">
+  <title>Backlayr</title>
+  <rect width="420" height="100" fill="none"/>
+  <!-- Wordmark: BACKLAYR in Archivo Black -->
+  <text
+    x="0"
+    y="60"
+    font-family="Archivo, 'Arial Black', sans-serif"
+    font-weight="900"
+    font-size="52"
+    letter-spacing="-1"
+    fill="#EEF1E8"
+  >BACKLAYR</text>
+  <!-- Tagline: The build layer behind your brand. -->
+  <text
+    x="2"
+    y="84"
+    font-family="Inter, Arial, sans-serif"
+    font-weight="400"
+    font-size="13"
+    letter-spacing="0.04em"
+    fill="#9BBF2E"
+  >The build layer behind your brand.</text>
+</svg>

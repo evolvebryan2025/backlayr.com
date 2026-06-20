@@ -1,0 +1,137 @@
+[
+  {
+    "id": "partner-agreement-template",
+    "title": "Partner Agreement Template",
+    "category": "Legal",
+    "description": "Standard white-label partnership agreement covering scope, revenue share, IP ownership, and termination clauses.",
+    "filename": "sample-agreement.txt",
+    "fileType": "DOCX",
+    "dateAdded": "2026-06-20"
+  },
+  {
+    "id": "white-label-nda",
+    "title": "White-Label NDA",
+    "category": "Legal",
+    "description": "Mutual non-disclosure agreement for onboarding new agency partners before sharing proprietary systems.",
+    "filename": "sample-agreement.txt",
+    "fileType": "DOCX",
+    "dateAdded": "2026-06-20"
+  },
+  {
+    "id": "recurring-service-agreement",
+    "title": "Recurring Service Agreement",
+    "category": "Legal",
+    "description": "Month-to-month retainer contract template with auto-renewal, payment terms, and scope change protocol.",
+    "filename": "sample-agreement.txt",
+    "fileType": "DOCX",
+    "dateAdded": "2026-06-20"
+  },
+  {
+    "id": "sow-template",
+    "title": "SOW Template",
+    "category": "Legal",
+    "description": "Statement of Work with milestone definitions, deliverable acceptance criteria, and revision limits.",
+    "filename": "sample-agreement.txt",
+    "fileType": "DOCX",
+    "dateAdded": "2026-06-20"
+  },
+  {
+    "id": "service-delivery-sop",
+    "title": "Service Delivery SOP",
+    "category": "Ops",
+    "description": "Step-by-step operating procedure for delivering AI fulfillment services from kickoff through client sign-off.",
+    "filename": "sample-sop.txt",
+    "fileType": "PDF",
+    "dateAdded": "2026-06-20"
+  },
+  {
+    "id": "ghl-onboarding-checklist",
+    "title": "GHL Onboarding Checklist",
+    "category": "Ops",
+    "description": "52-point checklist for standing up a new client sub-account in GoHighLevel including automations, pipelines, and integrations.",
+    "filename": "sample-sop.txt",
+    "fileType": "PDF",
+    "dateAdded": "2026-06-20"
+  },
+  {
+    "id": "qa-checklist",
+    "title": "QA Checklist",
+    "category": "Ops",
+    "description": "Quality assurance rubric for reviewing AI-generated deliverables before they reach the end client.",
+    "filename": "sample-sop.txt",
+    "fileType": "PDF",
+    "dateAdded": "2026-06-20"
+  },
+  {
+    "id": "project-brief-template",
+    "title": "Project Brief Template",
+    "category": "Ops",
+    "description": "Intake form and scoping brief used to define objectives, constraints, and success metrics before any work begins.",
+    "filename": "sample-sop.txt",
+    "fileType": "DOCX",
+    "dateAdded": "2026-06-20"
+  },
+  {
+    "id": "pricing-calculator",
+    "title": "Pricing Calculator",
+    "category": "Finance",
+    "description": "Spreadsheet model for calculating service margins, partner take rates, and breakeven on recurring retainers.",
+    "filename": "sample-pricing.txt",
+    "fileType": "DOCX",
+    "dateAdded": "2026-06-20"
+  },
+  {
+    "id": "invoice-template",
+    "title": "Invoice Template",
+    "category": "Finance",
+    "description": "Branded invoice with line-item breakdown, payment terms, and late fee language for client billing.",
+    "filename": "sample-pricing.txt",
+    "fileType": "DOCX",
+    "dateAdded": "2026-06-20"
+  },
+  {
+    "id": "financial-projections-model",
+    "title": "Financial Projections Model",
+    "category": "Finance",
+    "description": "12-month P&L projection template built for white-label AI agencies scaling from 0 to $50K/mo.",
+    "filename": "sample-pricing.txt",
+    "fileType": "DOCX",
+    "dateAdded": "2026-06-20"
+  },
+  {
+    "id": "partner-pitch-deck",
+    "title": "Partner Pitch Deck",
+    "category": "Sales",
+    "description": "16-slide pitch deck for presenting the white-label fulfillment offer to prospective agency partners.",
+    "filename": "sample-sop.txt",
+    "fileType": "PDF",
+    "dateAdded": "2026-06-20"
+  },
+  {
+    "id": "discovery-call-script",
+    "title": "Discovery Call Script",
+    "category": "Sales",
+    "description": "Structured call script with qualifying questions, objection handling, and close language for new partner discovery.",
+    "filename": "sample-sop.txt",
+    "fileType": "PDF",
+    "dateAdded": "2026-06-20"
+  },
+  {
+    "id": "90-day-growth-playbook",
+    "title": "90-Day Growth Playbook",
+    "category": "Strategy",
+    "description": "Phase-by-phase execution plan for agencies in their first 90 days using the Backlayr fulfillment stack.",
+    "filename": "sample-sop.txt",
+    "fileType": "PDF",
+    "dateAdded": "2026-06-20"
+  },
+  {
+    "id": "service-packaging-guide",
+    "title": "Service Packaging Guide",
+    "category": "Strategy",
+    "description": "Framework for structuring AI service offers into productized tiers with clear deliverables and price anchors.",
+    "filename": "sample-sop.txt",
+    "fileType": "PDF",
+    "dateAdded": "2026-06-20"
+  }
+]

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 120" width="600" height="120" role="img" aria-label="Backlayr email signature">
+  <title>Backlayr email signature</title>
+  <rect width="600" height="120" fill="#0A0C0A"/>
+  <!-- Mini layer mark, left side -->
+  <rect x="24" y="26" width="36" height="5" rx="1.5" fill="#C6FB3A"/>
+  <rect x="24" y="36" width="28" height="5" rx="1.5" fill="#C6FB3A" opacity="0.8"/>
+  <rect x="24" y="46" width="20" height="5" rx="1.5" fill="#C6FB3A" opacity="0.6"/>
+  <!-- Wordmark -->
+  <text
+    x="72"
+    y="47"
+    font-family="Archivo, 'Arial Black', sans-serif"
+    font-weight="900"
+    font-size="28"
+    letter-spacing="-0.5"
+    fill="#EEF1E8"
+  >BACKLAYR</text>
+  <!-- Tagline -->
+  <text
+    x="72"
+    y="68"
+    font-family="Inter, Arial, sans-serif"
+    font-weight="400"
+    font-size="12"
+    letter-spacing="0.04em"
+    fill="#9BBF2E"
+  >The build layer behind your brand.</text>
+  <!-- Domain -->
+  <text
+    x="72"
+    y="88"
+    font-family="'JetBrains Mono', 'Courier New', monospace"
+    font-weight="500"
+    font-size="11"
+    fill="#EEF1E8"
+    opacity="0.45"
+  >backlayr.com</text>
+  <!-- Bottom border, muted-lime -->
+  <rect x="0" y="116" width="600" height="2" fill="#9BBF2E"/>
+</svg>

@@ -1,0 +1,328 @@
+{
+  "id": "backlayr-recurring-invoice-scheduler",
+  "name": "Backlayr — Recurring Invoice Scheduler",
+  "active": false,
+  "nodes": [
+    {
+      "id": "sticky-note-1",
+      "name": "INTEGRATION NOTES",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [0, -240],
+      "parameters": {
+        "content": "## Recurring Invoice Scheduler\n\n**Required env vars / credentials:**\n\n// INTEGRATION: GHL_API_KEY — GoHighLevel private API key\n// INTEGRATION: EMAIL_PROVIDER_API_KEY — SendGrid API key\n// INTEGRATION: SLACK_WEBHOOK_URL — from Slack App → Incoming Webhooks\n\n**Schedule:** 1st of each month at 9:00 AM server time.\nVerify your n8n instance timezone matches your business timezone.\n\n**GHL Setup:**\n- Tag all active recurring deals with the tag 'recurring' in GHL\n- Replace REPLACE_WITH_LOCATION_ID with your GHL location/sub-account ID\n- Replace REPLACE_WITH_PIPELINE_ID with your pipeline ID\n\n**Payment due dates:** This workflow sends the invoice immediately on the 1st.\nThe 7-day reminder email is handled by a separate Set + Date calculation node."
+      }
+    },
+    {
+      "id": "schedule-trigger",
+      "name": "Schedule: 1st of Month 9am",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [200, 0],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 1 * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ghl-get-recurring-deals",
+      "name": "GHL: Get Recurring Deals",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [400, 0],
+      "parameters": {
+        "method": "GET",
+        "url": "https://services.leadconnectorhq.com/opportunities/search?location_id=REPLACE_WITH_LOCATION_ID&pipeline_id=REPLACE_WITH_PIPELINE_ID&status=open&limit=100",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "headers": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.GHL_API_KEY }}"
+            },
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "INTEGRATION_REQUIRED",
+          "name": "GHL API Key"
+        }
+      }
+    },
+    {
+      "id": "filter-recurring-tag",
+      "name": "Filter: Recurring Tag Only",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 1",
+      "position": [600, 0],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.tags?.includes('recurring') }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "split-in-batches",
+      "name": "Loop Over Recurring Deals",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [800, 0],
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      }
+    },
+    {
+      "id": "ghl-create-invoice",
+      "name": "GHL: Create Invoice",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1000, 0],
+      "parameters": {
+        "method": "POST",
+        "url": "https://services.leadconnectorhq.com/invoices/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "body": "={\n  \"altId\": \"{{ $json.contactId }}\",\n  \"altType\": \"contact\",\n  \"name\": \"Monthly Retainer — {{ new Date().toLocaleString('en-US', {month: 'long', year: 'numeric'}) }}\",\n  \"currency\": \"USD\",\n  \"items\": [{\n    \"name\": \"Monthly Retainer\",\n    \"description\": \"Backlayr recurring management retainer\",\n    \"qty\": 1,\n    \"unitAmt\": {{ $json.monetaryValue }},\n    \"taxes\": []\n  }],\n  \"sentTo\": {\"email\": \"{{ $json.contact?.email }}\"},\n  \"dueDate\": \"{{ new Date(new Date().getFullYear(), new Date().getMonth(), 15).toISOString().split('T')[0] }}\",\n  \"termsNotes\": \"Net 14 — Payment due within 14 days of invoice date.\"\n}",
+        "options": {},
+        "headers": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.GHL_API_KEY }}"
+            },
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "INTEGRATION_REQUIRED",
+          "name": "GHL API Key"
+        }
+      }
+    },
+    {
+      "id": "calculate-reminder-date",
+      "name": "Calculate 7-Day Reminder Date",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [1200, 0],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "dueDate",
+              "name": "dueDate",
+              "value": "={{ new Date(new Date().getFullYear(), new Date().getMonth(), 15).toISOString().split('T')[0] }}",
+              "type": "string"
+            },
+            {
+              "id": "reminderDate",
+              "name": "reminderDate",
+              "value": "={{ new Date(new Date().getFullYear(), new Date().getMonth(), 8).toISOString().split('T')[0] }}",
+              "type": "string"
+            },
+            {
+              "id": "partnerEmail",
+              "name": "partnerEmail",
+              "value": "={{ $node['Loop Over Recurring Deals'].json.contact?.email }}",
+              "type": "string"
+            },
+            {
+              "id": "partnerName",
+              "name": "partnerName",
+              "value": "={{ $node['Loop Over Recurring Deals'].json.contact?.name || $node['Loop Over Recurring Deals'].json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "amount",
+              "name": "amount",
+              "value": "={{ $node['Loop Over Recurring Deals'].json.monetaryValue }}",
+              "type": "string"
+            },
+            {
+              "id": "invoiceId",
+              "name": "invoiceId",
+              "value": "={{ $node['GHL: Create Invoice'].json.invoice?.id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "email-payment-reminder",
+      "name": "Email: 7-Day Payment Reminder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1400, 0],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.sendgrid.com/v3/mail/send",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "body": "={\n  \"personalizations\": [{\n    \"to\": [{\"email\": \"{{ $json.partnerEmail }}\", \"name\": \"{{ $json.partnerName }}\"}],\n    \"send_at\": {{ Math.floor(new Date($json.reminderDate + 'T09:00:00').getTime() / 1000) }}\n  }],\n  \"from\": {\"email\": \"billing@backlayr.com\", \"name\": \"Backlayr Billing\"},\n  \"subject\": \"Payment due in 7 days — Invoice #{{ $json.invoiceId }}\",\n  \"content\": [{\n    \"type\": \"text/html\",\n    \"value\": \"<p>Hi {{ $json.partnerName }},</p><p>This is a reminder that your monthly retainer invoice of <strong>${{ $json.amount }}</strong> is due on <strong>{{ $json.dueDate }}</strong>.</p><p>Pay via your preferred method (PayPal, Wise, or bank transfer) and reply with confirmation.</p><p>— Backlayr Billing</p>\"\n  }]\n}",
+        "options": {},
+        "headers": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.EMAIL_PROVIDER_API_KEY }}"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "INTEGRATION_REQUIRED",
+          "name": "SendGrid API Key"
+        }
+      }
+    },
+    {
+      "id": "aggregate-count",
+      "name": "Aggregate Invoice Count",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [1600, 0],
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "invoices",
+        "options": {}
+      }
+    },
+    {
+      "id": "slack-monthly-summary",
+      "name": "Slack: Monthly Invoice Summary",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [1800, 0],
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "channel": "#billing",
+        "text": "=:receipt: *Monthly invoices sent*\n*Count:* {{ $json.invoices.length }} invoices\n*Month:* {{ new Date().toLocaleString('en-US', {month: 'long', year: 'numeric'}) }}\n\nAll recurring partners have been invoiced. 7-day reminder emails are scheduled.",
+        "otherOptions": {}
+      },
+      "credentials": {
+        "slackApi": {
+          "id": "INTEGRATION_REQUIRED",
+          "name": "Slack Webhook"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule: 1st of Month 9am": {
+      "main": [
+        [
+          { "node": "GHL: Get Recurring Deals", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "GHL: Get Recurring Deals": {
+      "main": [
+        [
+          { "node": "Filter: Recurring Tag Only", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Filter: Recurring Tag Only": {
+      "main": [
+        [
+          { "node": "Loop Over Recurring Deals", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Loop Over Recurring Deals": {
+      "main": [
+        [
+          { "node": "GHL: Create Invoice", "type": "main", "index": 0 }
+        ],
+        [
+          { "node": "Aggregate Invoice Count", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "GHL: Create Invoice": {
+      "main": [
+        [
+          { "node": "Calculate 7-Day Reminder Date", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Calculate 7-Day Reminder Date": {
+      "main": [
+        [
+          { "node": "Email: 7-Day Payment Reminder", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Email: 7-Day Payment Reminder": {
+      "main": [
+        [
+          { "node": "Loop Over Recurring Deals", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Aggregate Invoice Count": {
+      "main": [
+        [
+          { "node": "Slack: Monthly Invoice Summary", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": ""
+  },
+  "staticData": null,
+  "tags": ["backlayr", "billing", "recurring"],
+  "pinData": {},
+  "versionId": "1",
+  "meta": {
+    "instanceId": "backlayr-n8n-instance"
+  }
+}

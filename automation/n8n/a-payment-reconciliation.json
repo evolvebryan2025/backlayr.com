@@ -1,0 +1,369 @@
+{
+  "id": "backlayr-payment-reconciliation",
+  "name": "Backlayr — Payment Reconciliation",
+  "active": false,
+  "nodes": [
+    {
+      "id": "sticky-note-1",
+      "name": "INTEGRATION NOTES",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [0, -200],
+      "parameters": {
+        "content": "## Payment Reconciliation\n\n**Required env vars / credentials:**\n\n// INTEGRATION: GHL_API_KEY — GoHighLevel private API key (Agency Settings → Integrations)\n// INTEGRATION: PAYPAL_WEBHOOK_SECRET — from PayPal Developer → Webhooks\n// INTEGRATION: WISE_API_KEY — from Wise API → Tokens (full-access)\n// INTEGRATION: SLACK_WEBHOOK_URL — from Slack App → Incoming Webhooks\n\n**Webhook paths:**\n- PayPal: POST /paypal-webhook\n- Wise:   POST /wise-webhook\n\nBoth paths route into the same workflow and are disambiguated by the Switch node."
+      }
+    },
+    {
+      "id": "webhook-node",
+      "name": "Payment Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [200, 0],
+      "webhookId": "backlayr-payment-webhook",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "paypal-webhook",
+        "responseMode": "onReceived",
+        "responseData": "firstEntryJson",
+        "options": {}
+      }
+    },
+    {
+      "id": "webhook-wise",
+      "name": "Wise Payment Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [200, 160],
+      "webhookId": "backlayr-wise-webhook",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "wise-webhook",
+        "responseMode": "onReceived",
+        "responseData": "firstEntryJson",
+        "options": {}
+      }
+    },
+    {
+      "id": "switch-provider",
+      "name": "Switch: Payment Provider",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [400, 80],
+      "parameters": {
+        "mode": "rules",
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.body.event_type || $json.body.source }}",
+                    "rightValue": "paypal",
+                    "operator": {
+                      "type": "string",
+                      "operation": "contains"
+                    }
+                  }
+                ]
+              },
+              "output": 0,
+              "renameOutput": true,
+              "outputKey": "PayPal"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.body.event_type || $json.body.source }}",
+                    "rightValue": "wise",
+                    "operator": {
+                      "type": "string",
+                      "operation": "contains"
+                    }
+                  }
+                ]
+              },
+              "output": 1,
+              "renameOutput": true,
+              "outputKey": "Wise"
+            }
+          ]
+        },
+        "fallbackOutput": "none",
+        "options": {}
+      }
+    },
+    {
+      "id": "set-paypal-data",
+      "name": "Parse PayPal Payload",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [600, 0],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "amount",
+              "name": "amount",
+              "value": "={{ $json.body.resource.amount.total }}",
+              "type": "string"
+            },
+            {
+              "id": "currency",
+              "name": "currency",
+              "value": "={{ $json.body.resource.amount.currency_code || 'USD' }}",
+              "type": "string"
+            },
+            {
+              "id": "reference",
+              "name": "reference",
+              "value": "={{ $json.body.resource.invoice_number || $json.body.resource.id }}",
+              "type": "string"
+            },
+            {
+              "id": "payerName",
+              "name": "payerName",
+              "value": "={{ $json.body.resource.payer.name.given_name + ' ' + $json.body.resource.payer.name.surname }}",
+              "type": "string"
+            },
+            {
+              "id": "provider",
+              "name": "provider",
+              "value": "PayPal",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "set-wise-data",
+      "name": "Parse Wise Payload",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [600, 160],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "amount",
+              "name": "amount",
+              "value": "={{ $json.body.data.current_balance.amount }}",
+              "type": "string"
+            },
+            {
+              "id": "currency",
+              "name": "currency",
+              "value": "={{ $json.body.data.current_balance.currency }}",
+              "type": "string"
+            },
+            {
+              "id": "reference",
+              "name": "reference",
+              "value": "={{ $json.body.data.reference || $json.body.data.id }}",
+              "type": "string"
+            },
+            {
+              "id": "payerName",
+              "name": "payerName",
+              "value": "={{ $json.body.data.sender_name || 'Wise Sender' }}",
+              "type": "string"
+            },
+            {
+              "id": "provider",
+              "name": "provider",
+              "value": "Wise",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ghl-find-invoice",
+      "name": "GHL: Find Invoice",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [800, 80],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://services.leadconnectorhq.com/invoices/?search={{ $json.reference }}&limit=10",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "headers": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.GHL_API_KEY }}"
+            },
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "INTEGRATION_REQUIRED",
+          "name": "GHL API Key"
+        }
+      }
+    },
+    {
+      "id": "ghl-mark-paid",
+      "name": "GHL: Mark Invoice Paid",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1000, 80],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://services.leadconnectorhq.com/invoices/{{ $json.invoices[0].id }}/record-payment",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "mode",
+              "value": "=={{ $node['Parse PayPal Payload'].json.provider || $node['Parse Wise Payload'].json.provider }}"
+            },
+            {
+              "name": "amount",
+              "value": "=={{ $node['Parse PayPal Payload'].json.amount || $node['Parse Wise Payload'].json.amount }}"
+            },
+            {
+              "name": "notes",
+              "value": "=Payment reconciled automatically via n8n"
+            }
+          ]
+        },
+        "options": {},
+        "headers": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.GHL_API_KEY }}"
+            },
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "INTEGRATION_REQUIRED",
+          "name": "GHL API Key"
+        }
+      }
+    },
+    {
+      "id": "slack-payment-notify",
+      "name": "Slack: Payment Received",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [1200, 80],
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "channel": "#billing",
+        "text": "=:white_check_mark: *Payment received:* ${{ $node['Parse PayPal Payload'].json.amount || $node['Parse Wise Payload'].json.amount }} from *{{ $node['Parse PayPal Payload'].json.payerName || $node['Parse Wise Payload'].json.payerName }}* via {{ $node['Parse PayPal Payload'].json.provider || $node['Parse Wise Payload'].json.provider }}\nRef: `{{ $node['Parse PayPal Payload'].json.reference || $node['Parse Wise Payload'].json.reference }}`",
+        "otherOptions": {}
+      },
+      "credentials": {
+        "slackApi": {
+          "id": "INTEGRATION_REQUIRED",
+          "name": "Slack Webhook"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Payment Webhook": {
+      "main": [
+        [
+          { "node": "Switch: Payment Provider", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Wise Payment Webhook": {
+      "main": [
+        [
+          { "node": "Switch: Payment Provider", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Switch: Payment Provider": {
+      "main": [
+        [
+          { "node": "Parse PayPal Payload", "type": "main", "index": 0 }
+        ],
+        [
+          { "node": "Parse Wise Payload", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Parse PayPal Payload": {
+      "main": [
+        [
+          { "node": "GHL: Find Invoice", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Parse Wise Payload": {
+      "main": [
+        [
+          { "node": "GHL: Find Invoice", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "GHL: Find Invoice": {
+      "main": [
+        [
+          { "node": "GHL: Mark Invoice Paid", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "GHL: Mark Invoice Paid": {
+      "main": [
+        [
+          { "node": "Slack: Payment Received", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": ""
+  },
+  "staticData": null,
+  "tags": ["backlayr", "billing", "payment"],
+  "pinData": {},
+  "versionId": "1",
+  "meta": {
+    "instanceId": "backlayr-n8n-instance"
+  }
+}

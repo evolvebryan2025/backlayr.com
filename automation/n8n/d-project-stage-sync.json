@@ -1,0 +1,358 @@
+{
+  "id": "backlayr-project-stage-sync",
+  "name": "Backlayr — Project Stage Sync",
+  "active": false,
+  "nodes": [
+    {
+      "id": "sticky-note-1",
+      "name": "INTEGRATION NOTES",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [0, -240],
+      "parameters": {
+        "content": "## Project Stage Sync\n\n**Required env vars / credentials:**\n\n// INTEGRATION: GHL_API_KEY — GoHighLevel private API key\n// INTEGRATION: PROJECT_TOOL_WEBHOOK_SECRET — secret token from Trello/ClickUp webhook config\n// INTEGRATION: SLACK_WEBHOOK_URL — from Slack App → Incoming Webhooks\n\n**Stage mapping (update to match your GHL pipeline stage IDs):**\n\n| Project Tool Stage | GHL Stage ID |\n|---|---|\n| Todo / Backlog | REPLACE_WITH_BUILD_READY_STAGE_ID |\n| In Progress | REPLACE_WITH_IN_BUILD_STAGE_ID |\n| QA / Review | REPLACE_WITH_QA_STAGE_ID |\n| Done | REPLACE_WITH_HANDOFF_STAGE_ID |\n\nSet PROJECT_TOOL_WEBHOOK_SECRET in your Trello/ClickUp webhook config and verify it in the webhook node."
+      }
+    },
+    {
+      "id": "webhook-project-event",
+      "name": "Project Tool Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [200, 0],
+      "webhookId": "backlayr-project-stage",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "project-stage-update",
+        "responseMode": "onReceived",
+        "responseData": "firstEntryJson",
+        "options": {
+          "rawBody": false
+        }
+      }
+    },
+    {
+      "id": "parse-project-event",
+      "name": "Parse Project Event",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [400, 0],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cardName",
+              "name": "cardName",
+              "value": "={{ $json.body.action?.data?.card?.name || $json.body.task?.name || $json.body.name }}",
+              "type": "string"
+            },
+            {
+              "id": "newStage",
+              "name": "newStage",
+              "value": "={{ $json.body.action?.data?.listAfter?.name || $json.body.status?.status || $json.body.stage }}",
+              "type": "string"
+            },
+            {
+              "id": "ghlOpportunityId",
+              "name": "ghlOpportunityId",
+              "value": "={{ $json.body.card?.desc?.match(/GHL:([\\w-]+)/)?.[1] || $json.body.task?.custom_fields?.find(f => f.name === 'GHL ID')?.value }}",
+              "type": "string"
+            },
+            {
+              "id": "projectTool",
+              "name": "projectTool",
+              "value": "={{ $json.body.model ? 'trello' : 'clickup' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "switch-stage",
+      "name": "Switch: Map Stage to GHL",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [600, 0],
+      "parameters": {
+        "mode": "rules",
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "combinator": "or",
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.newStage }}",
+                    "rightValue": "In Progress",
+                    "operator": { "type": "string", "operation": "equals" }
+                  },
+                  {
+                    "leftValue": "={{ $json.newStage }}",
+                    "rightValue": "in_progress",
+                    "operator": { "type": "string", "operation": "equals" }
+                  }
+                ]
+              },
+              "output": 0,
+              "renameOutput": true,
+              "outputKey": "In Build"
+            },
+            {
+              "conditions": {
+                "combinator": "or",
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.newStage }}",
+                    "rightValue": "QA",
+                    "operator": { "type": "string", "operation": "equals" }
+                  },
+                  {
+                    "leftValue": "={{ $json.newStage }}",
+                    "rightValue": "Review",
+                    "operator": { "type": "string", "operation": "equals" }
+                  }
+                ]
+              },
+              "output": 1,
+              "renameOutput": true,
+              "outputKey": "QA"
+            },
+            {
+              "conditions": {
+                "combinator": "or",
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.newStage }}",
+                    "rightValue": "Done",
+                    "operator": { "type": "string", "operation": "equals" }
+                  },
+                  {
+                    "leftValue": "={{ $json.newStage }}",
+                    "rightValue": "Complete",
+                    "operator": { "type": "string", "operation": "equals" }
+                  }
+                ]
+              },
+              "output": 2,
+              "renameOutput": true,
+              "outputKey": "Done"
+            }
+          ]
+        },
+        "fallbackOutput": "none",
+        "options": {}
+      }
+    },
+    {
+      "id": "ghl-update-in-build",
+      "name": "GHL: Update → In Build",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [800, -120],
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://services.leadconnectorhq.com/opportunities/{{ $node['Parse Project Event'].json.ghlOpportunityId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "body": "{\"pipelineStageId\": \"REPLACE_WITH_IN_BUILD_STAGE_ID\"}",
+        "options": {},
+        "headers": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.GHL_API_KEY }}"
+            },
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "INTEGRATION_REQUIRED",
+          "name": "GHL API Key"
+        }
+      }
+    },
+    {
+      "id": "ghl-update-qa",
+      "name": "GHL: Update → QA",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [800, 0],
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://services.leadconnectorhq.com/opportunities/{{ $node['Parse Project Event'].json.ghlOpportunityId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "body": "{\"pipelineStageId\": \"REPLACE_WITH_QA_STAGE_ID\"}",
+        "options": {},
+        "headers": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.GHL_API_KEY }}"
+            },
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "INTEGRATION_REQUIRED",
+          "name": "GHL API Key"
+        }
+      }
+    },
+    {
+      "id": "ghl-update-done",
+      "name": "GHL: Update → Handoff",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [800, 120],
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://services.leadconnectorhq.com/opportunities/{{ $node['Parse Project Event'].json.ghlOpportunityId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "body": "{\"pipelineStageId\": \"REPLACE_WITH_HANDOFF_STAGE_ID\"}",
+        "options": {},
+        "headers": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.GHL_API_KEY }}"
+            },
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "INTEGRATION_REQUIRED",
+          "name": "GHL API Key"
+        }
+      }
+    },
+    {
+      "id": "slack-qa-checklist",
+      "name": "Slack: QA Checklist Alert",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [1000, 0],
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "channel": "#builds",
+        "text": "=:mag: *QA stage triggered*\n*Project:* {{ $node['Parse Project Event'].json.cardName }}\n*GHL Opportunity:* {{ $node['Parse Project Event'].json.ghlOpportunityId }}\n\nComplete the QA checklist at https://backlayr.com/sops before marking handoff.",
+        "otherOptions": {}
+      },
+      "credentials": {
+        "slackApi": {
+          "id": "INTEGRATION_REQUIRED",
+          "name": "Slack Webhook"
+        }
+      }
+    },
+    {
+      "id": "slack-stage-sync",
+      "name": "Slack: Stage Synced",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [1000, -120],
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "channel": "#builds",
+        "text": "=:arrows_counterclockwise: *Stage synced to GHL*\n*Project:* {{ $node['Parse Project Event'].json.cardName }}\n*New stage:* {{ $node['Parse Project Event'].json.newStage }}",
+        "otherOptions": {}
+      },
+      "credentials": {
+        "slackApi": {
+          "id": "INTEGRATION_REQUIRED",
+          "name": "Slack Webhook"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Project Tool Webhook": {
+      "main": [
+        [
+          { "node": "Parse Project Event", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Parse Project Event": {
+      "main": [
+        [
+          { "node": "Switch: Map Stage to GHL", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Switch: Map Stage to GHL": {
+      "main": [
+        [
+          { "node": "GHL: Update → In Build", "type": "main", "index": 0 }
+        ],
+        [
+          { "node": "GHL: Update → QA", "type": "main", "index": 0 }
+        ],
+        [
+          { "node": "GHL: Update → Handoff", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "GHL: Update → In Build": {
+      "main": [
+        [
+          { "node": "Slack: Stage Synced", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "GHL: Update → QA": {
+      "main": [
+        [
+          { "node": "Slack: QA Checklist Alert", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "GHL: Update → Handoff": {
+      "main": [
+        [
+          { "node": "Slack: Stage Synced", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": ""
+  },
+  "staticData": null,
+  "tags": ["backlayr", "project-management", "ghl-sync"],
+  "pinData": {},
+  "versionId": "1",
+  "meta": {
+    "instanceId": "backlayr-n8n-instance"
+  }
+}

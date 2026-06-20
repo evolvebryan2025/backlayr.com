@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Backlayr logomark">
+  <title>Backlayr logomark</title>
+  <!-- Near-black background -->
+  <rect width="128" height="128" fill="#0A0C0A"/>
+  <!-- Stacked layer mark: 3 bars of decreasing width, centered, lime -->
+  <!-- Layer 3 (bottom, widest) -->
+  <rect x="20" y="80" width="88" height="10" rx="3" fill="#C6FB3A"/>
+  <!-- Layer 2 (middle) -->
+  <rect x="28" y="62" width="72" height="10" rx="3" fill="#C6FB3A" opacity="0.85"/>
+  <!-- Layer 1 (top, narrowest) -->
+  <rect x="36" y="44" width="56" height="10" rx="3" fill="#C6FB3A" opacity="0.65"/>
+  <!-- Connector left edge vertical line, thin -->
+  <rect x="38" y="44" width="2" height="46" fill="#C6FB3A" opacity="0.25"/>
+</svg>

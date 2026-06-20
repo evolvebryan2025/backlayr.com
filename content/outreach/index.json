@@ -1,0 +1,51 @@
+[
+  {
+    "id": "dm-1",
+    "title": "Cold DM — Agency Owner",
+    "file": "dm-template-1.md",
+    "type": "DM",
+    "description": "Cold outreach to agency owners and consultants. White-label AI fulfillment angle. Three A/B/C variants."
+  },
+  {
+    "id": "dm-2",
+    "title": "Social Listening DM",
+    "file": "dm-template-2.md",
+    "type": "DM",
+    "description": "Response to a public post about struggling to deliver an AI project. Empathetic, direct."
+  },
+  {
+    "id": "dm-3",
+    "title": "Warm Intro DM",
+    "file": "dm-template-3.md",
+    "type": "DM",
+    "description": "DM when a mutual connection made the introduction. References the connector, gets to the point fast."
+  },
+  {
+    "id": "follow-up",
+    "title": "Follow-Up Sequence",
+    "file": "follow-up.md",
+    "type": "Sequence",
+    "description": "Three-touch follow-up sequence for no-reply situations. Day 3, Day 7, and Day 14 messages."
+  },
+  {
+    "id": "discovery-script",
+    "title": "Discovery Call Script",
+    "file": "discovery-call-script.md",
+    "type": "Script",
+    "description": "15-minute discovery call structure. Opener, 4 qualify questions, present, and next steps — with exact wording."
+  },
+  {
+    "id": "email-1",
+    "title": "Cold Email — Digital Agency",
+    "file": "email-template-1.md",
+    "type": "Email",
+    "description": "Cold outreach email to a digital agency. Three subject line options. CTA: 15-minute call."
+  },
+  {
+    "id": "email-2",
+    "title": "Follow-Up Email",
+    "file": "email-template-2.md",
+    "type": "Email",
+    "description": "Single follow-up to the cold email. Adds a clarification on commitment model, keeps it under 100 words."
+  }
+]

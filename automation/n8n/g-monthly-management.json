@@ -1,0 +1,187 @@
+{
+  "id": "backlayr-monthly-management-review",
+  "name": "Backlayr — Monthly Management Review",
+  "active": false,
+  "nodes": [
+    {
+      "id": "sticky-note-1",
+      "name": "INTEGRATION NOTES",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [0, -240],
+      "parameters": {
+        "content": "## Monthly Management Review\n\n**Required env vars / credentials:**\n\n// INTEGRATION: GHL_API_KEY — GoHighLevel private API key\n// INTEGRATION: SLACK_WEBHOOK_URL — from Slack App → Incoming Webhooks\n// INTEGRATION: EMAIL_PROVIDER_API_KEY — SendGrid API key\n// INTEGRATION: OWNER_EMAIL — owner email address for monthly summary\n\n**Schedule:** Last day of the month at 8:00 AM.\nCron expression `0 8 28-31 * *` fires on days 28-31; the Function node filters for the actual last day.\n\n**Stale deal threshold:** 30 days with no stage change.\nGHL does not expose `stage_updated_at` natively — map it via a custom field updated by workflow (d)."
+      }
+    },
+    {
+      "id": "schedule-last-day",
+      "name": "Schedule: Last Day of Month 8am",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [200, 0],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 28-31 * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "check-last-day",
+      "name": "Is Today the Last Day of Month?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [400, 0],
+      "parameters": {
+        "jsCode": "const now = new Date();\nconst tomorrow = new Date(now);\ntomorrow.setDate(tomorrow.getDate() + 1);\nconst isLastDay = tomorrow.getMonth() !== now.getMonth();\n\nif (!isLastDay) {\n  // Not the last day — stop execution\n  return [];\n}\n\nreturn [{\n  json: {\n    today: now.toISOString().split('T')[0],\n    month: now.toLocaleString('en-US', { month: 'long' }),\n    year: now.getFullYear(),\n    isLastDay: true\n  }\n}];"
+      }
+    },
+    {
+      "id": "ghl-get-all-opportunities",
+      "name": "GHL: Get All Active Deals",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [600, 0],
+      "parameters": {
+        "method": "GET",
+        "url": "https://services.leadconnectorhq.com/opportunities/search?location_id=REPLACE_WITH_LOCATION_ID&pipeline_id=REPLACE_WITH_PIPELINE_ID&status=open&limit=100",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "headers": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.GHL_API_KEY }}"
+            },
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "INTEGRATION_REQUIRED",
+          "name": "GHL API Key"
+        }
+      }
+    },
+    {
+      "id": "aggregate-summary",
+      "name": "Build Monthly Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [800, 0],
+      "parameters": {
+        "jsCode": "const opportunities = $input.all().map(item => item.json);\nconst staleThresholdMs = 30 * 24 * 60 * 60 * 1000;\nconst now = Date.now();\n\n// Count by stage\nconst stageCounts = {};\nlet totalMrr = 0;\nconst staleDeals = [];\n\nfor (const opp of opportunities) {\n  const stage = opp.pipelineStage?.name || opp.stageName || 'Unknown';\n  stageCounts[stage] = (stageCounts[stage] || 0) + 1;\n  \n  // Sum MRR from recurring deals only\n  if (opp.tags?.includes('recurring')) {\n    totalMrr += Number(opp.monetaryValue || 0);\n  }\n  \n  // Check for stale deals — uses custom field 'stage_updated_at' if present\n  const lastUpdated = opp.customFields?.find(f => f.key === 'stage_updated_at')?.value;\n  if (lastUpdated) {\n    const lastUpdatedMs = new Date(lastUpdated).getTime();\n    if (now - lastUpdatedMs > staleThresholdMs) {\n      staleDeals.push({\n        name: opp.name,\n        stage: stage,\n        contact: opp.contact?.name || 'Unknown',\n        daysSinceUpdate: Math.floor((now - lastUpdatedMs) / (24 * 60 * 60 * 1000))\n      });\n    }\n  }\n}\n\nconst stageBreakdown = Object.entries(stageCounts)\n  .map(([stage, count]) => `${stage}: ${count}`)\n  .join('\\n');\n\nconst staleList = staleDeals.length > 0\n  ? staleDeals.map(d => `• ${d.name} (${d.contact}) — ${d.stage} — ${d.daysSinceUpdate}d stale`).join('\\n')\n  : 'None';\n\nreturn [{\n  json: {\n    totalDeals: opportunities.length,\n    totalMrr,\n    stageBreakdown,\n    staleDeals,\n    staleList,\n    staleCount: staleDeals.length,\n    month: new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' })\n  }\n}];"
+      }
+    },
+    {
+      "id": "slack-monthly-review",
+      "name": "Slack: Monthly Management Summary",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [1000, 0],
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "channel": "#ops",
+        "text": "=:bar_chart: *Monthly Management Review — {{ $json.month }}*\n\n*Active deals:* {{ $json.totalDeals }}\n*MRR (recurring):* ${{ $json.totalMrr }}\n\n*Stage breakdown:*\n```\n{{ $json.stageBreakdown }}\n```\n\n*Stale deals (30+ days no movement):* {{ $json.staleCount }}\n{{ $json.staleList }}",
+        "otherOptions": {}
+      },
+      "credentials": {
+        "slackApi": {
+          "id": "INTEGRATION_REQUIRED",
+          "name": "Slack Webhook"
+        }
+      }
+    },
+    {
+      "id": "email-owner-summary",
+      "name": "Email: Owner Monthly Summary",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1200, 0],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.sendgrid.com/v3/mail/send",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "body": "={\n  \"personalizations\": [{\n    \"to\": [{\"email\": \"{{ $env.OWNER_EMAIL }}\"}]\n  }],\n  \"from\": {\"email\": \"ops@backlayr.com\", \"name\": \"Backlayr Ops\"},\n  \"subject\": \"Monthly Management Review — {{ $json.month }}\",\n  \"content\": [{\n    \"type\": \"text/html\",\n    \"value\": \"<h2>Monthly Review: {{ $json.month }}</h2><table><tr><td><strong>Active Deals</strong></td><td>{{ $json.totalDeals }}</td></tr><tr><td><strong>MRR</strong></td><td>${{ $json.totalMrr }}</td></tr><tr><td><strong>Stale Deals</strong></td><td>{{ $json.staleCount }}</td></tr></table><h3>Stage Breakdown</h3><pre>{{ $json.stageBreakdown }}</pre><h3>Stale Deals (action needed)</h3><pre>{{ $json.staleList }}</pre>\"\n  }]\n}",
+        "options": {},
+        "headers": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.EMAIL_PROVIDER_API_KEY }}"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "INTEGRATION_REQUIRED",
+          "name": "SendGrid API Key"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule: Last Day of Month 8am": {
+      "main": [
+        [
+          { "node": "Is Today the Last Day of Month?", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Is Today the Last Day of Month?": {
+      "main": [
+        [
+          { "node": "GHL: Get All Active Deals", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "GHL: Get All Active Deals": {
+      "main": [
+        [
+          { "node": "Build Monthly Summary", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Build Monthly Summary": {
+      "main": [
+        [
+          { "node": "Slack: Monthly Management Summary", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Slack: Monthly Management Summary": {
+      "main": [
+        [
+          { "node": "Email: Owner Monthly Summary", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": ""
+  },
+  "staticData": null,
+  "tags": ["backlayr", "reporting", "management"],
+  "pinData": {},
+  "versionId": "1",
+  "meta": {
+    "instanceId": "backlayr-n8n-instance"
+  }
+}
