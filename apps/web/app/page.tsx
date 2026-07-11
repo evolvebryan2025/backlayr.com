@@ -6,7 +6,7 @@ import React from 'react';
 const services = [
   {
     title: 'Voice Agents',
-    description: 'Inbound and outbound AI voice — books, qualifies, and routes without a human on the line.',
+    description: 'Inbound and outbound AI voice that books, qualifies, and routes without a human on the line.',
     icon: (
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <path d="M12 1a3 3 0 0 1 3 3v8a3 3 0 0 1-6 0V4a3 3 0 0 1 3-3Z" stroke="#C6FB3A" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"/>
@@ -35,7 +35,7 @@ const services = [
   },
   {
     title: 'Websites',
-    description: 'Fast, conversion-ready sites. We build — you invoice.',
+    description: 'Fast, conversion-ready sites. We build, you invoice.',
     icon: (
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <rect x="2" y="3" width="20" height="14" rx="2" stroke="#C6FB3A" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"/>
@@ -56,7 +56,7 @@ const services = [
   },
   {
     title: 'Custom AI Systems',
-    description: 'Multi-agent pipelines, RAG stacks, fine-tuned models — scoped to what the deal actually needs.',
+    description: 'Multi-agent pipelines, RAG stacks, fine-tuned models, scoped to what the deal actually needs.',
     icon: (
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <rect x="3" y="11" width="18" height="11" rx="2" stroke="#C6FB3A" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"/>
@@ -82,7 +82,7 @@ const steps = [
   },
   {
     n: '03',
-    title: 'We build — invisibly',
+    title: 'We build, invisibly',
     body: 'No Backlayr branding. No client contact. Delivered to your spec.',
   },
   {
@@ -92,23 +92,20 @@ const steps = [
   },
 ];
 
-// ─── Testimonials ─────────────────────────────────────────────────────────────
+// ─── Proof (honest, no fabricated quotes) ─────────────────────────────────────
 
-const testimonials = [
+const proofPoints = [
   {
-    quote: 'I pitched an AI voice agent to a healthcare client on Monday. Backlayr had a working demo back to me by Wednesday. Closed at $12K. I\'ve never moved that fast.',
-    name: '[Partner Name]',
-    company: 'Growth agency, Austin TX',
+    title: 'Founder-built, not farmed out',
+    body: 'Every delivery is scoped, built, and QA’d by the founder. Your client’s work never gets handed to an anonymous junior or a subcontractor you can’t vet.',
   },
   {
-    quote: 'We were a two-person shop with no engineering capacity. Now we sell AI systems confidently because we know exactly what\'s behind us. The margin is real.',
-    name: '[Partner Name]',
-    company: 'Marketing consultancy, London',
+    title: 'A 14-day first build, or you don’t pay',
+    body: 'We put a guarantee where the testimonials will go. If your first build isn’t delivered to spec inside the agreed window, you don’t owe us for it.',
   },
   {
-    quote: 'The wholesale pricing model lets me set my own margin on every deal. I\'m not reselling a SaaS — I\'m delivering custom work with my name on it.',
-    name: '[Partner Name]',
-    company: 'Automation consultant, Toronto',
+    title: 'Early by design',
+    body: 'Our first partners lock in founder pricing for life in exchange for a testimonial once the work speaks for itself. Senior delivery at a rate that won’t exist in six months.',
   },
 ];
 
@@ -160,7 +157,7 @@ export default function HomePage() {
 
           <p className="mt-8 max-w-2xl font-body text-offWhite opacity-70 text-lg leading-relaxed">
             You sell the AI project. We build it under your name and deliver it to your spec.
-            Your client never knows we exist — and your margin is yours to set.
+            Your client never knows we exist, and your margin is yours to set.
           </p>
 
           <div className="mt-12 flex flex-wrap gap-4 items-center">
@@ -171,6 +168,11 @@ export default function HomePage() {
               See what we build →
             </Button>
           </div>
+
+          {/* Credibility strip */}
+          <p className="mt-6 font-mono text-xs uppercase tracking-widest text-mutedLime">
+            Founder-built · 2-4 week delivery · 100% white-label · No lock-in
+          </p>
 
           {/* Anchor stat row */}
           <div className="mt-20 flex flex-wrap gap-x-12 gap-y-6">
@@ -209,7 +211,7 @@ export default function HomePage() {
             },
             {
               role: 'We build',
-              detail: 'Our team scopes, builds, QAs, and delivers the system to your spec — with no Backlayr branding anywhere.',
+              detail: 'Our team scopes, builds, QAs, and delivers the system to your spec, with no Backlayr branding anywhere.',
               accent: true,
             },
             {
@@ -229,6 +231,48 @@ export default function HomePage() {
               <p className="font-body text-offWhite opacity-70 leading-relaxed">
                 {detail}
               </p>
+            </Card>
+          ))}
+        </div>
+      </Section>
+
+      {/* ── Who this is for ──────────────────────────────────────────────── */}
+      <Section>
+        <div className="mb-12 max-w-3xl">
+          <Eyebrow>Who this is for</Eyebrow>
+          <h2
+            className="mt-4 font-display font-black text-offWhite tracking-tight leading-tight"
+            style={{ fontSize: 'clamp(2rem, 4vw, 3.5rem)' }}
+          >
+            Built for the people who sell the work.
+          </h2>
+          <p className="mt-4 font-body text-offWhite opacity-70 leading-relaxed">
+            If you can close an AI project but can’t staff the build, you’re exactly who Backlayr
+            exists for.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {[
+            {
+              who: 'Lean agencies',
+              detail:
+                'You win AI deals but don’t want the overhead of an engineering team. We’re your build department, on demand.',
+            },
+            {
+              who: 'Solo consultants',
+              detail:
+                'You’re the strategy and the relationship. We’re the hands that ship the work, invisibly, under your name.',
+            },
+            {
+              who: 'Sales-led shops',
+              detail:
+                'You’ve got pipeline and no fulfilment. Sell with confidence knowing exactly who’s building behind you.',
+            },
+          ].map(({ who, detail }) => (
+            <Card key={who} padding="lg">
+              <h3 className="font-display font-black text-xl text-offWhite mb-3">{who}</h3>
+              <p className="font-body text-sm text-offWhite opacity-70 leading-relaxed">{detail}</p>
             </Card>
           ))}
         </div>
@@ -305,38 +349,94 @@ export default function HomePage() {
         </div>
       </Section>
 
-      {/* ── 5. Proof ─────────────────────────────────────────────────────── */}
-      <Section>
-        <div className="mb-14">
-          <Eyebrow>Partner experience</Eyebrow>
+      {/* ── 5. Who's behind the build ────────────────────────────────────── */}
+      <Section id="team" className="bg-panel border-y border-mutedLime">
+        <div className="mb-12 max-w-3xl">
+          <Eyebrow>Who’s behind the build</Eyebrow>
           <h2
             className="mt-4 font-display font-black text-offWhite tracking-tight leading-tight"
             style={{ fontSize: 'clamp(2rem, 4vw, 3.5rem)' }}
           >
-            What partners say.
+            You’ll always know whose hands built it.
           </h2>
+          <p className="mt-4 font-body text-offWhite opacity-70 leading-relaxed">
+            Most white-label shops are a black box: you send a spec into the void and hope.
+            Backlayr is one accountable person, on purpose.
+          </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {testimonials.map(({ quote, name, company }) => (
-            <Card key={company} padding="lg" className="flex flex-col gap-6">
-              {/* Opening mark */}
-              <span className="font-display font-black text-5xl text-lime leading-none select-none" aria-hidden="true">
-                &ldquo;
-              </span>
-              <p className="font-body text-offWhite opacity-80 leading-relaxed flex-1 -mt-4">
-                {quote}
+        <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-8 lg:gap-12 items-start">
+          {/* Founder photo — a real photo drops in here (no avatars, no stock) */}
+          <div className="aspect-square w-full max-w-[280px] rounded-xl border border-mutedLime bg-nearBlack grid place-items-center">
+            <span className="font-mono text-xs uppercase tracking-widest text-offWhite opacity-40 text-center leading-relaxed px-6">
+              Add founder photo
+              <br />
+              (real, not an avatar)
+            </span>
+          </div>
+
+          <div>
+            <div className="font-display font-black text-2xl text-offWhite">Bryan Sumait</div>
+            <div className="font-mono text-xs uppercase tracking-widest text-mutedLime mt-1 mb-6">
+              Founder &amp; Lead Builder
+            </div>
+            <div className="space-y-4 font-body text-offWhite opacity-80 leading-relaxed max-w-2xl">
+              <p>
+                I started Backlayr because agencies kept hitting the same wall. They could sell AI
+                work, but they couldn’t build it, and the shops they outsourced to were black boxes
+                with someone else’s brand risk attached.
               </p>
-              <div className="border-t border-mutedLime pt-4">
-                <div className="font-display font-black text-sm text-offWhite">{name}</div>
-                <div className="font-mono text-xs text-mutedLime mt-0.5">{company}</div>
-              </div>
-            </Card>
-          ))}
+              <p>
+                So I built the shop I wished existed. I scope, build, and QA every delivery myself.
+                I don’t hand your client’s project to a junior, I don’t put my name anywhere near
+                your work, and I don’t ship anything I wouldn’t stake my own reputation on.
+              </p>
+            </div>
+
+            {/* Human-led reassurance */}
+            <p className="mt-8 font-body text-offWhite leading-relaxed max-w-2xl">
+              <span className="text-lime font-semibold">Human-led, AI-powered.</span> A person
+              scopes, builds, and QA’s every delivery. No black box gets shipped to your client’s
+              door.
+            </p>
+            <p className="mt-4 font-mono text-xs uppercase tracking-widest text-mutedLime">
+              A studio kept small on purpose · fewer hands, tighter quality
+            </p>
+          </div>
         </div>
       </Section>
 
-      {/* ── 6. CTA banner ────────────────────────────────────────────────── */}
+      {/* ── 6. Proof ─────────────────────────────────────────────────────── */}
+      <Section>
+        <div className="mb-14 max-w-3xl">
+          <Eyebrow>Why partners trust the build</Eyebrow>
+          <h2
+            className="mt-4 font-display font-black text-offWhite tracking-tight leading-tight"
+            style={{ fontSize: 'clamp(2rem, 4vw, 3.5rem)' }}
+          >
+            Proof over promises.
+          </h2>
+          <p className="mt-4 font-body text-offWhite opacity-70 leading-relaxed">
+            We’re early, and we won’t fake our way past it. No invented client logos, no
+            testimonials we can’t back. Here’s what you can hold us to today.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {proofPoints.map(({ title, body }) => (
+            <Card key={title} padding="lg" className="flex flex-col gap-4">
+              <h3 className="font-display font-black text-xl text-offWhite">{title}</h3>
+              <p className="font-body text-offWhite opacity-70 leading-relaxed">{body}</p>
+            </Card>
+          ))}
+        </div>
+
+        <p className="mt-8 font-mono text-xs uppercase tracking-widest text-mutedLime">
+          Real partner quotes will live here the moment our first builds ship.
+        </p>
+      </Section>
+
+      {/* ── 7. CTA banner ────────────────────────────────────────────────── */}
       <section className="bg-lime" aria-labelledby="cta-heading">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 flex flex-col md:flex-row items-center justify-between gap-8">
           <div>
@@ -345,13 +445,14 @@ export default function HomePage() {
               className="font-display font-black text-nearBlack tracking-tight leading-tight"
               style={{ fontSize: 'clamp(1.75rem, 3.5vw, 3rem)' }}
             >
-              Ready to build at scale?
+              Let’s talk about your pipeline.
             </h2>
-            <p className="mt-3 font-body text-nearBlack opacity-60 text-lg max-w-lg">
-              Apply to become a Backlayr partner. We review every application and respond within 48 hours.
+            <p className="mt-3 font-body text-nearBlack opacity-70 text-lg max-w-lg">
+              No pressure, no pitch deck. Just a real conversation about what you’re selling and
+              what we can build behind you. Every application gets a reply within 48 hours.
             </p>
           </div>
-          <div className="flex-shrink-0">
+          <div className="flex-shrink-0 flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
             <Button
               href="/partners"
               variant="secondary"
@@ -360,6 +461,12 @@ export default function HomePage() {
             >
               Apply to Partner
             </Button>
+            <a
+              href="/contact"
+              className="font-mono text-sm font-medium text-nearBlack underline underline-offset-4 decoration-nearBlack/40 hover:decoration-nearBlack transition-colors duration-150 text-center"
+            >
+              or start a conversation →
+            </a>
           </div>
         </div>
       </section>
